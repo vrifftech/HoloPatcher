@@ -90,7 +90,7 @@ jobs:
             deployment_target: ''
           - target: macos-x86_64
             runner: macos-15-intel
-            deployment_target: '15.0'
+            deployment_target: '10.13'
           - target: macos-arm64
             runner: macos-15
             deployment_target: '15.0'

@@ -132,7 +132,7 @@ if sys.platform == "darwin":
         bundle_identifier="org.openkotor.holopatcher",
         info_plist={
             "LSBackgroundOnly": False,
-            "LSMinimumSystemVersion": os.environ.get("MACOSX_DEPLOYMENT_TARGET") or "15.0",
+            "LSMinimumSystemVersion": os.environ.get("MACOSX_DEPLOYMENT_TARGET") or "10.13",
             "CFBundleShortVersionString": "2.0.0",
             "CFBundleVersion": "2.0.0",
             "CFBundleGetInfoString": "HoloPatcher 2.0",
