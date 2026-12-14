@@ -133,9 +133,9 @@ if sys.platform == "darwin":
         info_plist={
             "LSBackgroundOnly": False,
             "LSMinimumSystemVersion": os.environ.get("MACOSX_DEPLOYMENT_TARGET") or "10.13",
-            "CFBundleShortVersionString": "2.0.2",
-            "CFBundleVersion": "2.0.2",
-            "CFBundleGetInfoString": "HoloPatcher 2.0.2",
+            "CFBundleShortVersionString": "2.0.3",
+            "CFBundleVersion": "2.0.3",
+            "CFBundleGetInfoString": "HoloPatcher 2.0.3",
             "NSHighResolutionCapable": True,
         },
     )
