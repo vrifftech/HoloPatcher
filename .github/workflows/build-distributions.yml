@@ -12,13 +12,14 @@ on:
         required: false
         type: string
   push:
+    branches: [master]
     tags: ['v*']
 
 permissions:
   contents: read
 
 concurrency:
-  group: native-build-${{ github.ref }}
+  group: native-build-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -196,3 +197,81 @@ jobs:
           archive: false
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    name: Publish versioned release
+    needs: package
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect a version change
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+
+          def version_at(ref):
+              path = "src/holopatcher/__init__.py"
+              source = subprocess.check_output(["git", "show", f"{ref}:{path}"], text=True)
+              match = re.search(r"""(?m)^CURRENT_VERSION[ \t]*=[ \t]*["']([0-9][0-9A-Za-z.+-]*)["']""", source)
+              if match is None:
+                  raise SystemExit(f"Cannot read CURRENT_VERSION from {ref}:{path}")
+              return match[1]
+
+          before = os.environ["BEFORE"]
+          current = version_at(os.environ["GITHUB_SHA"])
+          previous = None if before == "0" * 40 else version_at(before)
+          if current != previous:
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                  print(f"number={current}", file=output)
+          else:
+              print(f"Version {current} is unchanged; skipping publication.")
+          PY
+
+      - name: Collect application ZIPs from this run
+        if: steps.version.outputs.number != ''
+        uses: actions/download-artifact@v8
+        with:
+          pattern: HoloPatcher-${{ steps.version.outputs.number }}-*.zip
+          path: packages
+          merge-multiple: true
+
+      - name: Publish all four platform ZIPs
+        if: steps.version.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.number }}
+        shell: bash
+        run: |
+          packages=(
+            "packages/HoloPatcher-$VERSION-windows-x64.zip"
+            "packages/HoloPatcher-$VERSION-linux-x86_64.zip"
+            "packages/HoloPatcher-$VERSION-macos-x86_64.zip"
+            "packages/HoloPatcher-$VERSION-macos-arm64.zip"
+          )
+          for package in "${packages[@]}"; do
+            if [[ ! -s "$package" ]]; then
+              echo "Missing release package: $package" >&2
+              exit 1
+            fi
+          done
+          if tagged_commit=$(git rev-parse --verify --quiet "refs/tags/$VERSION^{commit}") &&
+             [[ "$tagged_commit" != "$GITHUB_SHA" ]]; then
+            echo "Tag $VERSION already points to a different commit." >&2
+            exit 1
+          fi
+          gh release create "$VERSION" "${packages[@]}" \
+            --target "$GITHUB_SHA" --title "HoloPatcher $VERSION" --generate-notes
